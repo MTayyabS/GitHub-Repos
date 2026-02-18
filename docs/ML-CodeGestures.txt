@@ -1,0 +1,99 @@
+import cv2
+import mediapipe as mp
+import numpy as np
+import joblib
+
+# Load trained gesture model
+model = joblib.load("gesture_model_63.pkl")
+
+# Setup Mediapipe
+mp_hands = mp.solutions.hands
+hands = mp_hands.Hands(static_image_mode=False, max_num_hands=1, min_detection_confidence=0.7)
+mp_draw = mp.solutions.drawing_utils
+
+# Bright thick colors for drawing
+colors = [(255, 0, 255), (0, 255, 255), (0, 255, 0), (255, 255, 0), (0, 128, 255)]
+color_index = 0
+draw_color = colors[color_index]
+
+# Canvas (black)
+canvas = np.zeros((480, 640, 3), dtype=np.uint8)
+
+# State control
+frame_buffer = []
+predicted_gesture = None
+drawing = False
+erasing = False
+last_pos = None
+
+def extract_hand_features(hand_landmarks):
+    return [val for lm in hand_landmarks.landmark for val in (lm.x, lm.y, lm.z)]
+
+cap = cv2.VideoCapture(0)
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    frame = cv2.flip(frame, 1)
+    h, w, _ = frame.shape
+    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    result = hands.process(rgb)
+
+    if result.multi_hand_landmarks:
+        for handLms in result.multi_hand_landmarks:
+            mp_draw.draw_landmarks(frame, handLms, mp_hands.HAND_CONNECTIONS)
+            features = extract_hand_features(handLms)
+            frame_buffer.append(features)
+
+            if len(frame_buffer) == 20:
+                input_vector = np.array(frame_buffer).flatten().reshape(1, -1)
+                predicted_gesture = model.predict(input_vector)[0]
+                print("Predicted Gesture:", predicted_gesture)
+                frame_buffer = []
+
+                if predicted_gesture == 'd':
+                    drawing = True
+                    erasing = False
+                elif predicted_gesture == 'e':
+                    drawing = False
+                    erasing = True
+                elif predicted_gesture == 'c':
+                    color_index = (color_index + 1) % len(colors)
+                    draw_color = colors[color_index]
+                    predicted_gesture = None
+                elif predicted_gesture == 'x':
+                    print("🛑 Exiting...")
+                    cap.release()
+                    cv2.destroyAllWindows()
+                    exit()
+
+            # Drawing/Erasing logic
+            index_finger = handLms.landmark[8]
+            x, y = int(index_finger.x * w), int(index_finger.y * h)
+
+            if drawing:
+                if last_pos is not None:
+                    cv2.line(canvas, last_pos, (x, y), draw_color, thickness=8)
+                last_pos = (x, y)
+            elif erasing:
+                cv2.circle(canvas, (x, y), 40, (0, 0, 0), -1)
+                last_pos = None
+            else:
+                last_pos = None
+
+    # Show predicted gesture on webcam frame
+    if predicted_gesture:
+        cv2.putText(frame, f"Gesture: {predicted_gesture}", (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 3)
+
+    # Show windows
+    cv2.imshow("Webcam Feed (Reference)", frame)
+    cv2.imshow("✏️ Virtual Canvas", canvas)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        print("🛑 Exiting by keyboard")
+        break
+
+cap.release()
+cv2.destroyAllWindows()
