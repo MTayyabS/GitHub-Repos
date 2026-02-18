@@ -42,7 +42,7 @@ start_x = 10
 start_y = 400
 last_color_change_time = time.time()
 
-# 👇 Threshold to consider fingers "pinched"
+#Threshold to consider fingers "pinched"
 PINCH_DISTANCE_THRESHOLD = 0.04
 
 def extract_hand_features(hand_landmarks):
@@ -77,11 +77,11 @@ while True:
             cursor_x = int(index_tip.x * w)
             cursor_y = int(index_tip.y * h)
 
-            # 🟡 Draw tracking cursor dot on webcam feed
+            # Draw tracking cursor dot on webcam feed
             if cursor_x is not None and cursor_y is not None:
                 cv2.circle(frame, (cursor_x, cursor_y), 8, (0, 255, 255), -1)
 
-            # ✅ Hybrid logic: Activate 'drawing' if fingers are close
+            # Hybrid logic: Activate 'drawing' if fingers are close
             pinch_distance = calculate_distance(index_tip, thumb_tip)
             pinch_trigger = pinch_distance < PINCH_DISTANCE_THRESHOLD
 
@@ -102,7 +102,7 @@ while True:
                     else:
                         predicted_gesture = Counter(prediction_history).most_common(1)[0][0]
 
-                        # 🟢 Override or combine with pinch gesture
+                        # Override or combine with pinch gesture
                         if predicted_gesture == 'd' or pinch_trigger:
                             drawing = True
                             erasing = False
@@ -110,7 +110,7 @@ while True:
                             drawing = False
                             erasing = True
                         elif predicted_gesture == 'x':
-                            print("🛑 Exiting...")
+                            print("Exiting...")
                             cap.release()
                             cv2.destroyAllWindows()
                             exit()
@@ -169,3 +169,5 @@ while True:
 
 cap.release()
 cv2.destroyAllWindows()
+
+#Complete Code
